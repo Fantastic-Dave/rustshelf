@@ -62,7 +62,7 @@ fn run(app: &Arc<App>, i: Item, m4b: Option<HashMap<String, String>>, chapters: 
         let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner()); if let Some(j) = app.jobs.lock().unwrap_or_else(|e| e.into_inner()).0.get_mut(&i.id) { j.running = true } let t = i.title.clone().unwrap_or_default(); if m4b.is_none() { app.sock.admins("metadata_embed_queue_update", &json!({"libraryItemId": i.id, "queued": false})) } let data = json!({"libraryItemId": i.id, "libraryId": i.library_id});
         let task = if m4b.is_some() { edit::task_start(&app, "encode-m4b", "Encoding M4b", "MessageTaskEncodingM4b", Value::Null, data, true) } else { edit::task_start(&app, "embed-metadata", "Embedding Metadata", "MessageTaskEmbeddingMetadata", Value::Null, data, true) };
         let r = if stop.load(Ordering::Relaxed) { Err("Task canceled by user".into()) } else { std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match &m4b { Some(o) => join(&app, &i, o, &stop), None => embed(&app, &i, chapters, backup, &stop) })).unwrap_or_else(|_| Err("It stopped unexpectedly".into())) }; let _ = std::fs::remove_dir_all(app.tmp.join(format!("job-{}", i.id)));
-        if let Err(e) = &r { eprintln!("\"{t}\": {e}") } let _ = scan::item(&app, &i.id); app.jobs.lock().unwrap_or_else(|e| e.into_inner()).0.remove(&i.id); edit::task_end(&app, &task, r.err().map(|e| e.to_string()), json!({}));
+        if let Err(e) = &r { crate::failed!("\"{t}\": {e}") } let _ = scan::item(&app, &i.id); app.jobs.lock().unwrap_or_else(|e| e.into_inner()).0.remove(&i.id); edit::task_end(&app, &task, r.err().map(|e| e.to_string()), json!({}));
     }); true
 }
 pub fn route(app: &Arc<App>, r: &Req, u: &User, m: &str, p: &[&str]) -> Res<Option<Out>> {

@@ -1,5 +1,24 @@
 # Changes
 
+## 0.8.0
+
+**Logs, and the settings that were missing from the web page**
+
+- **Logs:** see what the server is doing as it happens, search it, show only problems, and download it. Apps that read Audiobookshelf's log get it too
+- **General:** watching for new files, subtitles from folder names, covers for new books, and words to ignore when sorting
+- **Libraries:** edit the name, folders, order, scan times, when a book counts as finished, and where details come from
+- **People:** edit roles, rights, and which libraries and tags someone can see
+- **Listening:** who is playing what now, and everyone's history
+- **API keys, tags and genres, and your own book sources** each have a page
+- **Signing in:** a message on the sign-in page, and more single sign-on options
+
+**Fixed**
+
+- Looking for a cover when a new book has none now works. The setting was accepted before but did nothing
+- Switches that are off can be seen in every design
+
+Download the file for your machine below: `windows-x86_64.zip` for Windows, `linux-x86_64.tar.gz` for most NAS and Linux machines, or `linux-arm64.tar.gz` for ARM. The Linux ones include the files for Docker. Your data carries over as it is.
+
 ## 0.7.0
 
 The first public release. It's early, so try it next to your current server rather than instead of it.

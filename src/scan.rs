@@ -84,7 +84,7 @@ fn probe(app: &App, file: &Value, title: Option<(&str, Option<&str>)>) -> Option
 /// Reads several files at once, but never more than a small machine can take.
 fn probe_all(app: &App, files: &[Value], title: Option<(&str, Option<&str>)>) -> Vec<Value> {
     let next = AtomicUsize::new(0); let out = Mutex::new(vec![]); let n = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 6).min(files.len());
-    std::thread::scope(|s| { for _ in 0..n { s.spawn(|| loop { let i = next.fetch_add(1, Ordering::Relaxed); let Some(f) = files.get(i) else { break }; match probe(app, f, title) { Some(v) => out.lock().unwrap_or_else(|e| e.into_inner()).push((i, v)), None => eprintln!("Can't read audio from {}", m(f, "path")) } }); } });
+    std::thread::scope(|s| { for _ in 0..n { s.spawn(|| loop { let i = next.fetch_add(1, Ordering::Relaxed); let Some(f) = files.get(i) else { break }; match probe(app, f, title) { Some(v) => out.lock().unwrap_or_else(|e| e.into_inner()).push((i, v)), None => crate::failed!("Can't read audio from {}", m(f, "path")) } }); } });
     let mut v = out.into_inner().unwrap(); v.sort_by_key(|x| x.0); v.into_iter().map(|x| x.1).collect()
 }
 /// The file and audio descriptions for one new file inside an item.
@@ -327,16 +327,23 @@ fn rescan_podcast(app: &App, item: &str, f: &Found, d: &Diff) -> Res<bool> {
 // ---- The scan itself ----
 #[derive(Default)] pub struct Tally { pub added: usize, pub updated: usize, pub missing: usize }
 fn look(app: &App, l: &Library, folder: &str, root: &str) -> Option<Vec<Found>> {
-    let p = app.path(root); if !p.is_dir() { eprintln!("Library folder {} isn't there right now, so it was skipped.", p.display()); return None }
+    let p = app.path(root); if !p.is_dir() { crate::warned!("Library folder {} isn't there right now, so it was skipped.", p.display()); return None }
     let mut v = vec![]; walk(&p, "", &mut v); Some(group(v, l.book, l.settings["audiobooksOnly"] == true).into_iter().filter_map(|(rel, files)| build(app, folder, root, &rel, files)).collect())
 }
 /// Scans one library. `force` rereads details even when no file changed.
+/// Looks for a cover for each new book that came without one, when that's turned on.
+fn find_covers(app: &App, lib: &str, since: i64) {
+    let (on, from) = { let s = app.settings.read().unwrap_or_else(|e| e.into_inner()); (truthy(&s["scannerFindCovers"]), s["scannerCoverProvider"].as_str().unwrap_or("google").to_string()) }; if !on { return }
+    let ids: Vec<String> = { let c = app.db.read(); c.prepare("SELECT li.id FROM libraryItems li JOIN books b ON b.id=li.mediaId WHERE li.libraryId=?1 AND li.createdAt>=?2 AND ifnull(b.coverPath,'')=''").and_then(|mut q| q.query_map([lib, &date_text(since)], |r| r.get(0))?.collect()).unwrap_or_default() };
+    for id in ids { let Ok(Some(i)) = model::item(&app.db.read(), &id) else { continue }; let title = i.play_title(None).unwrap_or_default(); let by = i.play_author().unwrap_or_default(); let mut got = false; for u in crate::find::covers(app, &from, &title, &by).iter().take(3) { if let Ok(p) = crate::net::cover(app, "item", &id, u) && crate::change::set_cover(app, &i, Some(&p)).is_ok() { got = true; let _ = edit::announce(app, "item_updated", &id); break } } crate::info!("{} a cover for {title}", if got { "Found" } else { "Didn't find" }) }
+}
 pub fn library(app: &Arc<App>, lib: &str, force: bool) -> Res<Tally> {
+    let began = now();
     let Some(l) = query::library(&app.db.read(), lib)? else { return Err("Library not found".into()) }; if !app.scanning.lock().unwrap_or_else(|e| e.into_inner()).insert(l.id.clone()) { return Err("This library is already being scanned".into()) } app.cancel.lock().unwrap_or_else(|e| e.into_inner()).remove(&l.id);
     let name = l.json["name"].as_str().unwrap_or("").to_string(); let t0 = Instant::now(); let task = edit::task_start(app, "library-scan", &format!("Scanning \"{name}\" library"), "MessageTaskScanningLibrary", json!([name]), json!({"libraryId": l.id, "libraryName": name, "libraryMediaType": l.json["mediaType"]}), false);
     let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| scan(app, &l, force))).unwrap_or_else(|_| Err("The scan stopped unexpectedly".into())); app.scanning.lock().unwrap_or_else(|e| e.into_inner()).remove(&l.id); let stopped = app.cancel.lock().unwrap_or_else(|e| e.into_inner()).remove(&l.id);
     let n = match &r { Ok(n) => [n.added, n.updated, n.missing], _ => [0; 3] }; let words: Vec<String> = n.iter().zip(["added", "updated", "missing"]).filter(|x| *x.0 > 0).map(|(n, w)| format!("{n} {w}")).collect(); let said = if words.is_empty() { "No changes needed".into() } else { words.join(", ") };
-    edit::task_end(app, &task, r.as_ref().err().map(|e| e.to_string()).or(stopped.then(|| "Task canceled by user".into())), json!({"scanResults": {"added": n[0], "updated": n[1], "missing": n[2], "elapsed": t0.elapsed().as_millis() as u64, "text": format!("{said} ({:.0}s)", t0.elapsed().as_secs_f64())}})); println!("Scanned \"{name}\": {said} in {:.1}s", t0.elapsed().as_secs_f64()); r
+    edit::task_end(app, &task, r.as_ref().err().map(|e| e.to_string()).or(stopped.then(|| "Task canceled by user".into())), json!({"scanResults": {"added": n[0], "updated": n[1], "missing": n[2], "elapsed": t0.elapsed().as_millis() as u64, "text": format!("{said} ({:.0}s)", t0.elapsed().as_secs_f64())}})); crate::info!("Scanned \"{name}\": {said} in {:.1}s", t0.elapsed().as_secs_f64()); if r.is_ok() && !stopped && l.book { find_covers(app, &l.id, began) } r
 }
 fn scan(app: &Arc<App>, l: &Library, force: bool) -> Res<Tally> {
     let stop = || app.cancel.lock().unwrap_or_else(|e| e.into_inner()).contains(&l.id); let order = l.settings["metadataPrecedence"].as_array().cloned().unwrap_or_else(|| ORDER.map(|s| json!(s)).to_vec()); let extra: Value = parse(&app.db.read().query_row("SELECT extraData FROM libraries WHERE id=?1", [&l.id], |r| r.get(0))?, json!({})); let force = force || (l.book && !extra["lastScanMetadataPrecedence"].is_null() && extra["lastScanMetadataPrecedence"] != json!(order));
@@ -345,16 +352,16 @@ fn scan(app: &Arc<App>, l: &Library, force: bool) -> Res<Tally> {
     for o in olds.iter().filter(|o| !o.missing) { *held.entry(o.folder.clone()).or_default() += 1 }
     for f in l.json["folders"].as_array().into_iter().flatten() { let (id, root) = (f["id"].as_str().unwrap_or(""), f["fullPath"].as_str().unwrap_or("").trim_end_matches('/')); match look(app, l, id, root) {
         // An empty folder that used to hold books is far more likely an unplugged drive than a deleted library.
-        Some(v) if v.is_empty() && held.get(id).is_some_and(|n| *n > 1) => { eprintln!("Library folder {root} looks empty, so nothing in it was marked as missing. If you emptied it on purpose, delete the items in the app."); away.insert(id.into()); } Some(v) => found.extend(v.into_iter().map(Some)), None => { away.insert(id.into()); } } }
+        Some(v) if v.is_empty() && held.get(id).is_some_and(|n| *n > 1) => { crate::warned!("Library folder {root} looks empty, so nothing in it was marked as missing. If you emptied it on purpose, delete the items in the app."); away.insert(id.into()); } Some(v) => found.extend(v.into_iter().map(Some)), None => { away.insert(id.into()); } } }
     let by_path: HashMap<String, usize> = found.iter().enumerate().map(|(i, f)| (f.as_ref().unwrap().path.clone(), i)).collect(); let by_ino: HashMap<String, usize> = found.iter().enumerate().map(|(i, f)| (f.as_ref().unwrap().ino.clone(), i)).collect(); let mut n = Tally::default(); let mut ch = Changed::default(); let mut told = vec![]; let known: HashSet<&str> = olds.iter().map(|o| o.path.as_str()).collect();
     for o in &olds {
         if stop() { return Ok(n) } let free = |i: &usize| found[*i].as_ref().is_some_and(|f| !known.contains(f.path.as_str()));
         let k = by_path.get(&o.path).copied().or_else(|| by_ino.get(&o.ino).copied().filter(free)).or_else(|| { if away.contains(&o.folder) || (o.missing && !o.single) { return None } let r = row(app, &o.id).ok()?; let inos: HashSet<&str> = r.files.iter().filter_map(|f| f["ino"].as_str()).collect(); found.iter().position(|f| f.as_ref().is_some_and(|f| !known.contains(f.path.as_str()) && ((f.single && inos.contains(f.ino.as_str())) || (o.single && f.files.iter().any(|x| x.ino == o.ino))))) });
         let Some(f) = k.and_then(|k| found[k].take()) else { if away.contains(&o.folder) || (!l.book && app.path(&o.path).is_dir()) { continue } n.missing += 1; if !o.missing { app.db.write().execute("UPDATE libraryItems SET isMissing=1,lastScan=?2,updatedAt=?2 WHERE id=?1", [&o.id, &date_text(now())])?; told.push(o.id.clone()) } continue };
-        match one(app, l, &o.id, &f, force, &mut ch) { Ok(true) => { n.updated += 1; told.push(o.id.clone()) } Ok(false) => {} Err(e) => eprintln!("Couldn't scan {}: {e}", f.path) } if told.len() >= 10 { edit::announce_many(app, "items_updated", &std::mem::take(&mut told))? }
+        match one(app, l, &o.id, &f, force, &mut ch) { Ok(true) => { n.updated += 1; told.push(o.id.clone()) } Ok(false) => {} Err(e) => crate::failed!("Couldn't scan {}: {e}", f.path) } if told.len() >= 10 { edit::announce_many(app, "items_updated", &std::mem::take(&mut told))? }
     }
     edit::announce_many(app, "items_updated", &told)?; let mut told = vec![];
-    for f in found.into_iter().flatten() { if stop() { return Ok(n) } match if l.book { new_book(app, l, &f, &mut ch) } else { new_podcast(app, l, &f) } { Ok(Some(i)) => { n.added += 1; told.push(i) } Ok(None) => {} Err(e) => eprintln!("Couldn't add {}: {e}", f.path) } if told.len() >= 10 { edit::announce_many(app, "items_added", &std::mem::take(&mut told))? } }
+    for f in found.into_iter().flatten() { if stop() { return Ok(n) } match if l.book { new_book(app, l, &f, &mut ch) } else { new_podcast(app, l, &f) } { Ok(Some(i)) => { n.added += 1; told.push(i) } Ok(None) => {} Err(e) => crate::failed!("Couldn't add {}: {e}", f.path) } if told.len() >= 10 { edit::announce_many(app, "items_added", &std::mem::take(&mut told))? } }
     edit::announce_many(app, "items_added", &told)?; edit::tidy(app, &ch)?; let mut extra = extra; extra["lastScanMetadataPrecedence"] = json!(order); app.db.write().execute("UPDATE libraries SET lastScan=?2,lastScanVersion=?3,extraData=?4 WHERE id=?1", params![l.id, date_text(now()), crate::ABS_VERSION, extra.to_string()])?; Ok(n)
 }
 fn one(app: &App, l: &Library, item: &str, f: &Found, force: bool, ch: &mut Changed) -> Res<bool> { let mut d = compare(app, item, f)?; if !(force || d.files || d.moved) { return Ok(d.any) } let any = if l.book { rescan_book(app, l, item, f, &mut d, ch)? } else { rescan_podcast(app, item, f, &d)? }; Ok(any || d.any) }
@@ -372,10 +379,10 @@ pub fn watch(app: Arc<App>) {
     loop {
         if checked.elapsed() > Duration::from_secs(60) || app.rewatch.swap(false, Ordering::Relaxed) {
             checked = Instant::now(); let off = app.settings.read().unwrap_or_else(|e| e.into_inner())["scannerDisableWatcher"] == true; let libs = query::libraries(&app.db.read()).unwrap_or_default(); let want: Vec<_> = libs.iter().filter(|l| !off && l.settings["disableWatcher"] != true).flat_map(|l| l.json["folders"].as_array().into_iter().flatten().filter_map(|f| Some((l.id.clone(), app.path(f["fullPath"].as_str()?)))).collect::<Vec<_>>()).filter(|x| x.1.is_dir()).collect();
-            if want != roots { let t = tx.clone(); w = notify::recommended_watcher(move |e| { let _ = t.send(e); }).ok(); if let Some(w) = &mut w { for r in &want { if let Err(e) = w.watch(&r.1, RecursiveMode::Recursive) { eprintln!("Can't watch {}: {e}. New books there show up after a scan.", r.1.display()) } } } roots = want }
+            if want != roots { let t = tx.clone(); w = notify::recommended_watcher(move |e| { let _ = t.send(e); }).ok(); if let Some(w) = &mut w { for r in &want { if let Err(e) = w.watch(&r.1, RecursiveMode::Recursive) { crate::warned!("Can't watch {}: {e}. New books there show up after a scan.", r.1.display()) } } } roots = want }
         }
         if let Ok(Ok(e)) = rx.recv_timeout(Duration::from_secs(1)) && !matches!(e.kind, notify::EventKind::Access(_)) { for p in &e.paths { if p.components().any(|c| c.as_os_str().to_string_lossy().starts_with('.')) { continue } if let Some(r) = roots.iter().find(|r| p.starts_with(&r.1)) { dirty.insert(r.0.clone(), Instant::now()); } } }
-        let ready: Vec<String> = dirty.iter().filter(|x| x.1.elapsed() > Duration::from_secs(10)).map(|x| x.0.clone()).collect(); for l in ready { dirty.remove(&l); if app.scanning.lock().unwrap_or_else(|e| e.into_inner()).contains(&l) { dirty.insert(l, Instant::now()); continue } if let Err(e) = library(&app, &l, false) { eprintln!("Scan failed: {e}") } }
+        let ready: Vec<String> = dirty.iter().filter(|x| x.1.elapsed() > Duration::from_secs(10)).map(|x| x.0.clone()).collect(); for l in ready { dirty.remove(&l); if app.scanning.lock().unwrap_or_else(|e| e.into_inner()).contains(&l) { dirty.insert(l, Instant::now()); continue } if let Err(e) = library(&app, &l, false) { crate::failed!("Scan failed: {e}") } }
     }
 }
 #[cfg(test)] mod tests { use super::*; #[test] fn dates() { let d = |s| any_date(s); assert_eq!(d("Tue, 03 Dec 2026 10:00:00 +0000"), Some(1796292000000)); assert_eq!(d("Thu, 3 Dec 2026 10:00:00 GMT"), d("Thu, 3 December 2026 10:00:00 GMT")); assert_eq!(d("2021"), d("2021-01-01")); assert_eq!(d("nonsense"), None) }

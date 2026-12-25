@@ -26,7 +26,7 @@ impl Progress {
 /// Where somebody is in an ebook. Some apps send a page number instead of text.
 fn place(v: &Value) -> Option<String> { match v { Value::String(s) => Some(s.clone()), Value::Number(n) => Some(n.to_string()), _ => None } }
 pub fn update(app: &App, u: &User, item: &str, ep: Option<&str>, p: &Value, rules: Option<&Value>) -> Result<Progress, Fail> {
-    let bad = |e: rusqlite::Error| { eprintln!("Saving progress failed: {e}"); (500, "Internal Server Error") };
+    let bad = |e: rusqlite::Error| { crate::failed!("Saving progress failed: {e}"); (500, "Internal Server Error") };
     let i = { let c = app.db.read(); crate::model::item(&c, item).map_err(bad)? }.ok_or((404, "Library item not found"))?;
     let (media, podcast) = match ep { Some(e) => { if i.is_book() { return Err((400, "Episode does not belong to library item")) } i.episode(e).ok_or((404, "Episode not found"))?; (e.to_string(), Some(i.media_id().to_string())) } None if !i.is_book() => return Err((400, "Library item is not a book")), None => (i.media_id().to_string(), None) };
     if !u.item_ok(&i) { return Err((403, "User does not have access to this library item")) }
@@ -97,6 +97,7 @@ pub fn start(app: &Arc<App>, u: &User, r: &Req, i: &Item, ep: Option<&str>) -> R
     let old: Vec<Shared> = app.sessions.lock().unwrap_or_else(|e| e.into_inner()).values().filter(|s| { let s = s.lock().unwrap_or_else(|e| e.into_inner()); s.user() == u.id && s.j["deviceInfo"]["id"] == d["id"] }).cloned().collect(); for s in old { close(app, u, &s, None)? }
     // One person keeps at most a few things open, so nobody can fill the machine with conversions.
     loop { let mut v: Vec<(i64, Shared)> = app.sessions.lock().unwrap_or_else(|e| e.into_inner()).values().filter_map(|s| { let x = s.lock().unwrap_or_else(|e| e.into_inner()); (x.user() == u.id).then(|| (x.j["updatedAt"].as_i64().unwrap_or(0), s.clone())) }).collect(); if v.len() < 6 { break } v.sort_by_key(|x| x.0); close(app, u, &v[0].1, None)? }
+    crate::info!("{} started playing {}{}", u.username, i.play_title(ep).unwrap_or_default(), d["clientName"].as_str().map(|n| format!(" in {n}")).unwrap_or_default());
     let mimes: Option<Vec<&str>> = o["supportedMimeTypes"].as_array().map(|a| a.iter().filter_map(Value::as_str).collect()); let tracks = i.tracks(ep);
     let direct = truthy(&o["forceDirectPlay"]) || (!truthy(&o["forceTranscode"]) && mimes.is_some_and(|m| tracks.iter().all(|t| m.contains(&t["mimeType"].as_str().unwrap_or("")))));
     let at = progress(&app.db.read(), &u.id, ep.unwrap_or(i.media_id()))?.filter(|p| !p.finished).map_or(0.0, |p| p.time);
@@ -133,7 +134,7 @@ pub fn close(app: &App, u: &User, s: &Shared, d: Option<&Value>) -> Res<()> {
 /// Saves what was heard so far and forgets sessions nobody has touched for a day and a half.
 pub fn sweep(app: &App, all: bool) {
     let old: Vec<Shared> = app.sessions.lock().unwrap_or_else(|e| e.into_inner()).values().filter(|s| all || s.lock().unwrap_or_else(|e| e.into_inner()).j["updatedAt"].as_i64().unwrap_or(0) < now() - 36 * 3_600_000).cloned().collect();
-    for s in old { if let Err(e) = keep(app, &s) { eprintln!("Couldn't save a session: {e}") } let id = s.lock().unwrap_or_else(|e| e.into_inner()).id().to_string(); app.sessions.lock().unwrap_or_else(|e| e.into_inner()).remove(&id); s.lock().unwrap_or_else(|e| e.into_inner()).stream = None }
+    for s in old { if let Err(e) = keep(app, &s) { crate::failed!("Couldn't save a session: {e}") } let id = s.lock().unwrap_or_else(|e| e.into_inner()).id().to_string(); app.sessions.lock().unwrap_or_else(|e| e.into_inner()).remove(&id); s.lock().unwrap_or_else(|e| e.into_inner()).stream = None }
 }
 /// A session that was played offline and is reported afterwards.
 pub fn sync_local(app: &App, u: &User, dev: &Value, inp: &Value) -> Res<Value> {

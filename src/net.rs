@@ -31,7 +31,7 @@ static OPEN: LazyLock<Agent> = LazyLock::new(|| if std::env::var("DISABLE_SSRF_R
 });
 pub fn json(url: &str, secs: u64, headers: &[(&str, &str)]) -> Option<Value> {
     let mut r = TRUSTED.get(url).config().timeout_global(Some(Duration::from_secs(secs))).build(); for (k, v) in headers { r = r.header(*k, *v) }
-    let mut x = match r.call() { Ok(x) => x, Err(e) => { eprintln!("Couldn't reach {}: {e}", url.split('?').next().unwrap_or("")); return None } }; if !x.status().is_success() { return None } let b = x.body_mut().with_config().limit(20 << 20).read_to_vec().ok()?; serde_json::from_slice(&b).ok()
+    let mut x = match r.call() { Ok(x) => x, Err(e) => { crate::failed!("Couldn't reach {}: {e}", url.split('?').next().unwrap_or("")); return None } }; if !x.status().is_success() { return None } let b = x.body_mut().with_config().limit(20 << 20).read_to_vec().ok()?; serde_json::from_slice(&b).ok()
 }
 fn literal_ok(url: &str) -> bool { let Ok(u) = url.parse::<Uri>() else { return false }; if !matches!(u.scheme_str(), Some("http" | "https")) { return false } if std::env::var("DISABLE_SSRF_REQUEST_FILTER").is_ok_and(|v| v == "1") { return true } u.host().is_some_and(|h| h.trim_matches(['[', ']']).parse::<IpAddr>().map_or(true, public)) }
 /// Opens a link somebody typed in or a feed mentioned.

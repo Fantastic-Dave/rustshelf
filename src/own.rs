@@ -15,7 +15,7 @@ impl Own {
         Ok(Own { db: Mutex::new(c), set: RwLock::new(s), links: Default::default(), told: Default::default() })
     }
     pub fn get(&self, k: &str) -> String { self.set.read().unwrap_or_else(|e| e.into_inner())[k].as_str().unwrap_or("").to_string() }
-    fn home_only(&self) -> bool { self.set.read().unwrap_or_else(|e| e.into_inner())["adminHome"] == true }
+    pub fn home_only(&self) -> bool { self.set.read().unwrap_or_else(|e| e.into_inner())["adminHome"] == true }
     fn save(&self, new: &[(&str, Value)]) -> Res<()> { let t = { let mut s = self.set.write().unwrap_or_else(|e| e.into_inner()); for (k, v) in new { s[*k] = v.clone() } s.to_string() }; self.lock().execute("INSERT OR REPLACE INTO kept VALUES('settings',?1)", [t])?; Ok(()) }
     pub fn lock(&self) -> std::sync::MutexGuard<'_, Connection> { self.db.lock().unwrap_or_else(|e| e.into_inner()) }
 }
@@ -27,7 +27,7 @@ pub const CLOSED: &str = "Management is only open from home or Tailscale";
 pub fn closed(app: &App, r: &Req, m: &str, p: &[&str]) -> bool {
     let change = m != "GET"; let managing = match p {
         ["filesystem", "pathexists"] | ["libraries", _, "scan"] | ["libraries", _, "narrators", ..] => false, ["api-keys" | "backups" | "auth-settings" | "filesystem" | "custom-metadata-providers", ..] => true,
-        ["users" | "libraries" | "settings" | "sorting-prefixes" | "cache" | "watcher" | "tools", ..] => change, ["items", "batch", "delete"] | ["podcasts", "episodes", "batch", "delete"] => true, ["items", _] | ["items", _, "file", _] | ["podcasts", _, "episode", _] => m == "DELETE", ["rs", "security" | "settings" | "backups" | "test-alert" | "backup-password", ..] => true, ["rs", "shares"] => m == "POST", _ => false };
+        ["users" | "libraries" | "settings" | "sorting-prefixes" | "cache" | "watcher" | "tools", ..] => change, ["items", "batch", "delete"] | ["podcasts", "episodes", "batch", "delete"] => true, ["items", _] | ["items", _, "file", _] | ["podcasts", _, "episode", _] => m == "DELETE", ["rs", "security" | "settings" | "backups" | "test-alert" | "backup-password", ..] => true, ["logger-data"] | ["rs", "logs", ..] => true, ["rs", "shares"] => m == "POST", _ => false };
     managing && app.own.home_only() && far(&r.ip)
 }
 
@@ -35,7 +35,7 @@ pub fn closed(app: &App, r: &Req, m: &str, p: &[&str]) -> bool {
 /// Makes a link to one file that works once, so a sign-in never ends up in an address.
 fn make_link(app: &App, r: &Req, u: &User) -> Res<Out> {
     let full = r.body["path"].as_str().unwrap_or(""); let (path, q) = full.split_once('?').unwrap_or((full, "")); let p: Vec<String> = path.split('/').filter(|s| !s.is_empty()).map(crate::unescape).collect(); let v: Vec<&str> = p.iter().map(String::as_str).collect();
-    if !matches!(v.as_slice(), ["api", "items", _, "download"] | ["api", "items", _, "file", _, "download"] | ["api", "items", _, "ebook"] | ["api", "items", _, "ebook", _] | ["api", "libraries", _, "download"] | ["api", "backups", _, "download"]) { return no(400) } if closed(app, r, "GET", &v[1..]) { return Ok(Out::text(403, CLOSED)) }
+    if !matches!(v.as_slice(), ["api", "items", _, "download"] | ["api", "items", _, "file", _, "download"] | ["api", "items", _, "ebook"] | ["api", "items", _, "ebook", _] | ["api", "libraries", _, "download"] | ["api", "backups", _, "download"] | ["api", "rs", "logs", "download"]) { return no(400) } if closed(app, r, "GET", &v[1..]) { return Ok(Out::text(403, CLOSED)) }
     let t = token(); let mut l = app.own.links.lock().unwrap_or_else(|e| e.into_inner()); l.retain(|_, x| now() - x.made < 6 * 3_600_000); if l.values().filter(|x| x.user == u.id).count() >= 200 { return Ok(Out::text(429, "Too many downloads at once")) } l.insert(t.clone(), Link { user: u.id.clone(), path: p[1..].to_vec(), query: crate::query_of(q), made: now(), ip: None }); Ok(Out::json(json!({"url": format!("/public/get/{t}")})))
 }
 /// Answers such a link. It has to be opened within two minutes. After that only the same address may ask for the rest of the file, so a broken download can carry on.
@@ -48,10 +48,10 @@ pub fn follow(app: &Arc<App>, r: &Req, t: &str) -> Res<Out> {
 // ---- Security log ----
 /// Writes something down, and sends it to the address for alerts when it is `loud`.
 pub fn log(app: &App, kind: &str, user: &str, ip: &str, text: &str, loud: bool) {
-    println!("Security: {}{}", text.escape_debug(), if ip.is_empty() { String::new() } else { format!(" ({ip})") });
+    crate::logs::put(if loud { crate::logs::WARN } else { crate::logs::INFO }, "security", format!("Security: {}{}", text.escape_debug(), if ip.is_empty() { String::new() } else { format!(" ({ip})") }));
     { let c = app.own.lock(); let _ = c.execute("INSERT INTO log(at,kind,user,ip,text,loud) VALUES(?1,?2,?3,?4,?5,?6)", params![now(), kind, user, ip, text, loud]); // A flood of wrong passwords only pushes out other wrong passwords.
       let _ = c.execute("DELETE FROM log WHERE kind=?1 AND id<=(SELECT id FROM log WHERE kind=?1 ORDER BY id DESC LIMIT 1 OFFSET ?2)", params![kind, if kind == "wrong" { 300 } else { 1000 }]); }
-    if loud { app.sock.admins("rs_alert", &json!({"text": text})); let to = app.own.get("alertUrl"); if !to.is_empty() { let t = if ip.is_empty() { text.to_string() } else { format!("{text} ({ip})") }; std::thread::spawn(move || if let Err(e) = push(&to, &t) { eprintln!("The alert couldn't be sent: {e}") }); } }
+    if loud { app.sock.admins("rs_alert", &json!({"text": text})); let to = app.own.get("alertUrl"); if !to.is_empty() { let t = if ip.is_empty() { text.to_string() } else { format!("{text} ({ip})") }; std::thread::spawn(move || if let Err(e) = push(&to, &t) { crate::failed!("The alert couldn't be sent: {e}") }); } }
 }
 /// The same, but at most once every ten minutes for each key.
 pub fn log_once(app: &App, key: String, kind: &str, user: &str, ip: &str, text: &str) { { let mut t = app.own.told.lock().unwrap_or_else(|e| e.into_inner()); if t.len() > 5000 { t.retain(|_, x| now() - *x < 600_000); if t.len() > 5000 { return } } if t.get(&key).is_some_and(|x| now() - x < 600_000) { return } t.insert(key, now()); } log(app, kind, user, ip, text, true) }

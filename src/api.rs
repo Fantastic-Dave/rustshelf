@@ -105,7 +105,7 @@ pub fn handle(app: &Arc<App>, r: &Req) -> R {
 fn bcrypt_dummy(pw: &str) -> bool { bcrypt::verify(pw, "$2b$10$abcdefghijklmnopqrstuuDvBVGR6FXY0lCw3VfhJ2Mcm8yCz3n9C").unwrap_or(false) }
 
 pub fn api(app: &Arc<App>, r: &Req, u: &User, m: &str, p: &[&str]) -> R {
-    for f in [crate::own::route, crate::more::route, crate::change::route, crate::feed::route, crate::tools::route, crate::admin::route] { if let Some(o) = f(app, r, u, m, p)? { return Ok(o) } }
+    for f in [crate::logs::route, crate::own::route, crate::more::route, crate::change::route, crate::feed::route, crate::tools::route, crate::admin::route] { if let Some(o) = f(app, r, u, m, p)? { return Ok(o) } }
     let px = app.px(); let c = app.db.read(); let ctx = Ctx { c: &c, user: u, px: &px, ignore_prefix: app.settings.read().unwrap_or_else(|e| e.into_inner())["sortingIgnorePrefix"] == true };
     let changed = |app: &App| -> Res<Value> { let j = { let c = app.db.read(); auth::by_id(&c, &u.id)?.ok_or("The user is gone")?.json(&c)? }; app.sock.user(&u.id, "user_updated", &j); Ok(j) };
     macro_rules! item { ($id:expr) => { match find(&c, u, $id)? { Ok(i) => i, Err(s) => return no(s) } } }
@@ -115,7 +115,7 @@ pub fn api(app: &Arc<App>, r: &Req, u: &User, m: &str, p: &[&str]) -> R {
         ("GET", ["libraries"]) => { let mut v = vec![]; for l in query::libraries(&c)? { if u.library_ok(&l.id) { let mut j = l.json.clone(); if r.includes("stats") { j["stats"] = ctx.stats(&l, false)? } v.push(j) } } ok(json!({"libraries": v})) }
         (_, ["libraries", id, rest @ ..]) => {
             if !u.library_ok(id) { return no(403) } let Some(l) = query::library(&c, id)? else { return Ok(Out::text(404, "Library not found")) };
-            if let ("POST" | "GET", ["scan"]) = (m, rest) { if !u.admin() { return no(403) } drop(c); let (a, id, force) = (app.clone(), l.id.clone(), r.q("force") == "1"); std::thread::spawn(move || { if let Err(e) = crate::scan::library(&a, &id, force) { eprintln!("Scan failed: {e}") } }); return no(200) }
+            if let ("POST" | "GET", ["scan"]) = (m, rest) { if !u.admin() { return no(403) } drop(c); let (a, id, force) = (app.clone(), l.id.clone(), r.q("force") == "1"); std::thread::spawn(move || { if let Err(e) = crate::scan::library(&a, &id, force) { crate::failed!("Scan failed: {e}") } }); return no(200) }
             if m != "GET" { return no(501) } library(r, &ctx, &l, rest, int!("limit"), int!("page"))
         }
         ("POST", ["items", "batch", "get"]) => { let mut v = vec![]; for id in r.body["libraryItemIds"].as_array().into_iter().flatten().filter_map(Value::as_str) { v.push(item!(id).expanded(&px)) } if v.is_empty() { return Ok(Out::text(403, "Invalid payload")) } ok(json!({"libraryItems": v})) }

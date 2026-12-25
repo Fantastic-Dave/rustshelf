@@ -80,7 +80,7 @@ All in `rustshelf-data`, or the folder given with `--data`. On Windows it's `%LO
 |---|---|---|
 | `library.db` | Books, users, progress, history, settings | Restore it from a copy, or import again |
 | `artwork.db` | Original covers and author photos, each picture once | Covers beside the audiobooks come back by themselves. Others need a new import |
-| `extra.db` | Security log and settings, and the key for protected backups | You start with an empty log, and set the security options again |
+| `extra.db` | Log, security log and settings, and the key for protected backups | You start with an empty log, and set the security options again |
 | `cache.db` | Resized covers, 200 MB at most by default | Nothing, it rebuilds itself |
 
 Under Manage > Backups you can make backups, schedule them and go back to one. They are normal Audiobookshelf backups, so Audiobookshelf 3.0.1 can open them too. You can also protect them with a password: then only rustshelf can open them, and nobody can if the password is lost. Each backup can be copied to a second folder, such as a USB drive. Keep these files on a local disk: SQLite isn't safe on a network share. The audiobooks can be on a NAS.
@@ -126,6 +126,10 @@ An administrator can choose Share this book by link from a book's menu. Whoever 
 ![The six designs](docs/designs.png)
 
 The web page has the six designs of the RustyAudiobooks Android app, each with a day and a night version: Original, Classic (wooden shelves, after the original Audiobookshelf), Rusty, Ink, Dusk and Botanic. Pick one under Design, or before signing in. The layout is a separate choice, so any design can use cards, shelves or compact lists. Each browser remembers its own.
+
+## Logs
+
+Manage > Logs shows what the server is doing, as it happens. You can search it, show only problems, and download it. Lines are kept for 7 days in the database, not in files. If you're chasing a problem, switch What gets written down to every request. Sign-ins, passwords and the addresses of shared books are never written down.
 
 ## What doesn't yet
 
@@ -173,6 +177,7 @@ Set it up under Manage > Single sign-on, which shows the return addresses to giv
 - A user limited to certain tags doesn't see untagged books inside collections. Audiobookshelf hides those books everywhere else.
 - Edits and covers are kept in the database, never as extra files next to your audiobooks.
 - Covers are never enlarged beyond their original size.
+- Other websites can't show rustshelf inside their own pages or call it from a browser, and there's no setting to allow it.
 - When someone jumps ahead in a converted book, the server moves ffmpeg and waits for it, rather than telling the app to start again.
 
 ## Build
