@@ -1,0 +1,7 @@
+/target/
+/bin/
+/out/
+/data/
+/import/
+/rustshelf
+/rustshelf-data/

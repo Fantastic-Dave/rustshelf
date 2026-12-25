@@ -1,0 +1,31 @@
+services:
+  rustshelf:
+    build: .
+    container_name: rustshelf
+    restart: unless-stopped
+    # The NAS user it runs as, as "user number:group number". Type "id <name>" on the NAS to see yours.
+    # That user must be able to read the audiobook folders, and write to ./data:
+    #   sudo chown -R 1000:1000 data
+    user: "1000:1000"
+    # The program inside has no special rights and can't gain any, even if something in it goes wrong.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    ports:
+      # If your reverse proxy runs on this same machine, write "127.0.0.1:13379:13378"
+      # so the only way in is through the proxy.
+      - "13379:13378"
+    environment:
+      - TZ=Europe/London
+    volumes:
+      # rustshelf's own files. Use a real local disk or SSD path here.
+      - ./data:/data
+      # Copy the audiobook lines from your Audiobookshelf container.
+      # Keep the part after the colon the same, and add :ro so rustshelf can only read.
+      # Take :ro away later if you want uploads, podcast downloads or tag writing.
+      - /path/to/audiobooks:/audiobooks:ro
+      - /path/to/podcasts:/podcasts:ro
+      # A second place for backups, such as a USB drive. Then enter /second under Manage > Backups.
+      # - /path/to/usb/rustshelf:/second
+      # Put your Audiobookshelf backup in this folder for the import.
+      - ./import:/import:ro
