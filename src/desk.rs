@@ -8,7 +8,7 @@ pub fn home() -> PathBuf { let here = PathBuf::from("rustshelf-data"); if cfg!(w
 pub fn lan() -> Option<std::net::IpAddr> { let s = std::net::UdpSocket::bind("0.0.0.0:0").ok()?; s.connect("192.0.2.1:9").ok()?; let a = s.local_addr().ok()?.ip(); (!a.is_loopback() && !a.is_unspecified()).then_some(a) }
 
 /// Makes sure a finished file is really on the disk. Windows only allows that through a file opened for writing.
-pub fn flush(p: &Path) -> std::io::Result<()> { std::fs::File::options().read(true).write(true).open(p)?.sync_all() }
+pub fn flush(p: &Path) -> std::io::Result<()> { std::fs::File::options().read(true).write(cfg!(windows)).open(p)?.sync_all() }
 
 /// Asks a running rustshelf to finish, by leaving a note in its folder.
 pub fn stop(data: &Path) -> Res<()> {
