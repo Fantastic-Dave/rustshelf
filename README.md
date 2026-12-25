@@ -185,7 +185,7 @@ On Linux, this makes one file that runs on any distribution, like the one in the
 
     RUSTFLAGS="-C target-feature=+crt-static" cargo build --release --target x86_64-unknown-linux-gnu
 
-GitHub builds and tests the releases for Linux on x86 and ARM (such as a 64-bit Raspberry Pi), and for Windows. To make one, set the version in `Cargo.toml`, describe it in `CHANGELOG.md`, and push a tag such as `v0.7.0`. `python tests/smoke.py <program>` is the test each of them has to pass.
+GitHub builds and tests the releases for Linux on x86 and ARM (such as a 64-bit Raspberry Pi), and for Windows. To make one, set the version in `Cargo.toml`, describe it in `CHANGELOG.md`, and publish a release on GitHub with a new tag such as `v0.7.0` (or push that tag). The files are added to it once every test has passed. `python tests/smoke.py <program>` is the test each of them has to pass.
 
 ## Licence
 

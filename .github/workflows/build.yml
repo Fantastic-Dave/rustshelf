@@ -1,4 +1,4 @@
-# Builds and tests one file for each kind of machine. A tag such as v0.7.0 also makes a release from them.
+# Builds and tests one file for each kind of machine. A tag such as v0.7.0 also puts them in a release.
 name: build
 on:
   push:
@@ -101,4 +101,10 @@ jobs:
           v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1); test "v$v" = "$TAG"
           awk -v h="## $v" '$0==h{on=1;next} /^## /{on=0} on' CHANGELOG.md > notes.md; test -s notes.md
           cd out; sha256sum * > SHA256SUMS.txt; cat SHA256SUMS.txt
-          gh release create "$TAG" * --repo "$GITHUB_REPOSITORY" --verify-tag --title "rustshelf $v" --notes-file ../notes.md
+          export GH_REPO="$GITHUB_REPOSITORY"
+          # Publishing a release on the website makes the tag too, so it may be there already.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" * --clobber && gh release edit "$TAG" --title "rustshelf $v" --notes-file ../notes.md
+          else
+            gh release create "$TAG" * --verify-tag --title "rustshelf $v" --notes-file ../notes.md
+          fi
