@@ -129,7 +129,7 @@ The web page has the six designs of the RustyAudiobooks Android app, each with a
 
 ## Logs
 
-Manage > Logs shows what the server is doing, as it happens. You can search it, show only problems, and download it. Lines are kept for 7 days in the database, not in files. If you're chasing a problem, switch What gets written down to every request. Sign-ins, passwords and the addresses of shared books are never written down.
+Manage > Logs shows what the server is doing, as it happens. You can search it, show only problems, and download it. Lines are kept for 7 days in the database, not in files. If you're chasing a problem, switch What gets written down to every request. Passwords, sign-in keys and the addresses of shared books are never written down.
 
 ## What doesn't yet
 
