@@ -7,6 +7,9 @@ pub fn home() -> PathBuf { let here = PathBuf::from("rustshelf-data"); if cfg!(w
 /// This machine's address at home. Nothing is sent to find it.
 pub fn lan() -> Option<std::net::IpAddr> { let s = std::net::UdpSocket::bind("0.0.0.0:0").ok()?; s.connect("192.0.2.1:9").ok()?; let a = s.local_addr().ok()?.ip(); (!a.is_loopback() && !a.is_unspecified()).then_some(a) }
 
+/// Makes sure a finished file is really on the disk. Windows only allows that through a file opened for writing.
+pub fn flush(p: &Path) -> std::io::Result<()> { std::fs::File::options().read(true).write(true).open(p)?.sync_all() }
+
 /// Asks a running rustshelf to finish, by leaving a note in its folder.
 pub fn stop(data: &Path) -> Res<()> {
     let f = note(data); if !data.is_dir() { return Err(format!("There is no rustshelf folder at {}.", data.display()).into()) } std::fs::write(&f, b"")?;
@@ -24,7 +27,7 @@ pub fn note(data: &Path) -> PathBuf { data.join("stop") }
     /// The number Windows gives a file. It stays the same when the file is moved or renamed.
     pub fn number(p: &Path) -> Option<u64> { const FOLDERS_TOO: u32 = 0x0200_0000; let f = std::fs::OpenOptions::new().access_mode(0).custom_flags(FOLDERS_TOO).open(p).ok()?; let mut i = Info::default(); if unsafe { GetFileInformationByHandle(f.as_raw_handle() as _, &mut i) } == 0 { return None } Some((i.high as u64) << 32 | i.low as u64).filter(|n| *n != 0) }
     /// Whether the window belongs to this program alone, so it was started with a double click.
-    pub fn clicked() -> bool { let mut l = [0u32; 2]; unsafe { GetConsoleProcessList(l.as_mut_ptr(), 2) == 1 } }
+    pub fn clicked() -> bool { if !std::io::IsTerminal::is_terminal(&std::io::stdout()) { return false } let mut l = [0u32; 2]; unsafe { GetConsoleProcessList(l.as_mut_ptr(), 2) == 1 } }
     pub fn browse(url: &str) { let _ = Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn(); }
     /// Starts another copy without a window. What it says goes to rustshelf.log.
     pub fn background(data: &Path, port: u16, args: &[String]) -> Res<()> {

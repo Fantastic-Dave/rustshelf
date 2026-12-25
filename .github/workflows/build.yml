@@ -26,7 +26,7 @@ jobs:
       RUSTFLAGS: -C target-feature=+crt-static
       PYTHONUTF8: 1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal && rustup default stable && rustup target add ${{ matrix.target }}
@@ -38,7 +38,8 @@ jobs:
       - name: Use the finished program
         run: |
           x=""; [ "$RUNNER_OS" = Windows ] && x=.exe
-          python3 tests/smoke.py target/${{ matrix.target }}/release/rustshelf$x || python tests/smoke.py target/${{ matrix.target }}/release/rustshelf$x
+          py=python3; [ "$RUNNER_OS" = Windows ] && py=python
+          $py tests/smoke.py target/${{ matrix.target }}/release/rustshelf$x
       - name: Pack
         run: |
           v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1); d=rustshelf-$v-${{ matrix.name }}; mkdir -p out/$d
@@ -49,7 +50,7 @@ jobs:
             cp target/${{ matrix.target }}/release/rustshelf Dockerfile docker-compose.yml out/$d/; mkdir out/$d/import out/$d/data; tar -C out -czf out/$d.tar.gz $d
           fi
           rm -r out/$d; ls -l out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: ${{ matrix.name }}
           path: out/*
@@ -64,7 +65,7 @@ jobs:
           - { os: ubuntu-24.04-arm, name: linux-arm64 }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: ${{ matrix.name }}
       - name: Build the image, and start it as the compose file does
@@ -85,10 +86,10 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           path: out
           merge-multiple: true

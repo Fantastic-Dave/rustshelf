@@ -73,7 +73,7 @@ try:
     r = sp.run([EXE, "--data", str(top / "other"), "--port", str(PORT), "--host", "127.0.0.1"], capture_output=True, text=True, timeout=30); ok("a port in use is explained", r.returncode == 1 and "Can't listen" in r.stderr, r)
     ok("stops again", finish(p)); p = None
     if WIN:
-        r = sp.run([EXE, "--background", "--data", str(data), "--port", str(PORT), "--host", "127.0.0.1"], stdout=sp.DEVNULL, stderr=sp.DEVNULL, timeout=40); ok("runs in the background", r.returncode == 0 and call("/ping")[0] == 200 and "is ready" in (data / "rustshelf.log").read_text(errors="replace")); ok("and stops", finish(None))
+        r = sp.run([EXE, "--background", "--data", str(data), "--port", str(PORT), "--host", "127.0.0.1"], stdout=sp.DEVNULL, stderr=sp.DEVNULL, timeout=40); ok("runs in the background", r.returncode == 0 and call("/ping")[0] == 200 and "is ready" in (data / "rustshelf.log").read_text(errors="replace")); ok("without opening a browser", "Keep this window" not in (data / "rustshelf.log").read_text(errors="replace")); ok("and stops", finish(None))
         import winreg
         key = lambda: winreg.QueryValueEx(winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run"), "rustshelf")[0]
         sp.run([EXE, "autostart", "on", "--data", str(data), "--port", str(PORT)], check=True); line = key(); ok("starts at sign-in", line.startswith(f'"{EXE}" --background --data "') and str(data) in line, line); sp.Popen(line).wait(40); ok("that line works", call("/ping")[0] == 200); finish(None); sp.run([EXE, "autostart", "off"], check=True)
