@@ -127,6 +127,10 @@ An administrator can choose Share this book by link from a book's menu. Whoever 
 
 The web page has the six designs of the RustyAudiobooks Android app, each with a day and a night version: Original, Classic (wooden shelves, after the original Audiobookshelf), Rusty, Ink, Dusk and Botanic. Pick one under Settings > Design, or before signing in. The layout is a separate choice, so any design can use cards, shelves or compact lists. Each browser remembers its own.
 
+## Stats
+
+Stats shows your listening by day, week and year, and your whole history. Year in review sums up a year and can be saved as a picture, tall or wide. Administrators also get a year for the whole server, and a page about the library they're in.
+
 ## Logs
 
 Settings > Logs shows what the server is doing, as it happens. You can search it, show only problems, and download it. Lines are kept for 7 days in the database, not in files. If you're chasing a problem, switch What gets written down to every request. Passwords, sign-in keys and the addresses of shared books are never written down.

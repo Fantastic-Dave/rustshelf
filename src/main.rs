@@ -1,6 +1,6 @@
 //! rustshelf: a small, single-binary server that speaks the Audiobookshelf API.
 #![recursion_limit = "256"]
-mod admin; mod api; mod art; mod auth; mod cache; mod change; mod cron; mod db; mod desk; mod edit; mod feed; mod find; mod import; mod lock; mod logs; mod model; mod more; mod net; mod own; mod play; mod query; mod scan; mod sock; mod sso; mod text; mod tools; mod web;
+mod admin; mod api; mod art; mod auth; mod cache; mod change; mod cron; mod db; mod desk; mod edit; mod feed; mod find; mod import; mod lock; mod logs; mod model; mod more; mod net; mod own; mod play; mod query; mod scan; mod sock; mod sso; mod text; mod tools; mod web; mod year;
 use api::{Body, Out, Req};
 use axum::{body::Body as Stream, extract::{FromRequest, FromRequestParts, Request, ws::WebSocketUpgrade}, http::{HeaderValue, StatusCode, header}, response::{IntoResponse, Response}};
 use db::*;

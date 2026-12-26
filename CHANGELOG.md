@@ -9,6 +9,14 @@
 - Playback, your account and your signed-in devices have their own pages
 - Old links and bookmarks to Design and Manage still work
 
+**Fuller stats**
+
+- **You:** days listened, this week, daily average, best day, days in a row, and a square for every day of the last year
+- **Year in review:** your year, and the server's for administrators, with a picture to save or share in the colours of your design. Apps that ask for Audiobookshelf's year in review get it too
+- **Your library,** for administrators: size, length, top genres and authors, and the longest and largest books
+- **History:** everything you've listened to, not only the last ten
+- Under Settings > Listening, choosing one person shows their stats as well
+
 Download the file for your machine below: `windows-x86_64.zip` for Windows, `linux-x86_64.tar.gz` for most NAS and Linux machines, or `linux-arm64.tar.gz` for ARM. The Linux ones include the files for Docker. Your data carries over as it is.
 
 ## 0.8.1

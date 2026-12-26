@@ -105,7 +105,7 @@ pub fn handle(app: &Arc<App>, r: &Req) -> R {
 fn bcrypt_dummy(pw: &str) -> bool { bcrypt::verify(pw, "$2b$10$abcdefghijklmnopqrstuuDvBVGR6FXY0lCw3VfhJ2Mcm8yCz3n9C").unwrap_or(false) }
 
 pub fn api(app: &Arc<App>, r: &Req, u: &User, m: &str, p: &[&str]) -> R {
-    for f in [crate::logs::route, crate::own::route, crate::more::route, crate::change::route, crate::feed::route, crate::tools::route, crate::admin::route] { if let Some(o) = f(app, r, u, m, p)? { return Ok(o) } }
+    for f in [crate::logs::route, crate::own::route, crate::more::route, crate::year::route, crate::change::route, crate::feed::route, crate::tools::route, crate::admin::route] { if let Some(o) = f(app, r, u, m, p)? { return Ok(o) } }
     let px = app.px(); let c = app.db.read(); let ctx = Ctx { c: &c, user: u, px: &px, ignore_prefix: app.settings.read().unwrap_or_else(|e| e.into_inner())["sortingIgnorePrefix"] == true };
     let changed = |app: &App| -> Res<Value> { let j = { let c = app.db.read(); auth::by_id(&c, &u.id)?.ok_or("The user is gone")?.json(&c)? }; app.sock.user(&u.id, "user_updated", &j); Ok(j) };
     macro_rules! item { ($id:expr) => { match find(&c, u, $id)? { Ok(i) => i, Err(s) => return no(s) } } }
