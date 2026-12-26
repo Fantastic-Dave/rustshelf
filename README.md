@@ -32,7 +32,7 @@ Write library folders as `D:\Audiobooks` or `\\nas\audiobooks`. A mapped network
 
 ## Start without Audiobookshelf
 
-Run `rustshelf`, open `http://<this machine>:13378`, and choose a name and password. Then add a library under Manage.
+Run `rustshelf`, open `http://<this machine>:13378`, and choose a name and password. Then add a library under Settings.
 
 ## Bring your Audiobookshelf library
 
@@ -83,7 +83,7 @@ All in `rustshelf-data`, or the folder given with `--data`. On Windows it's `%LO
 | `extra.db` | Log, security log and settings, and the key for protected backups | You start with an empty log, and set the security options again |
 | `cache.db` | Resized covers, 200 MB at most by default | Nothing, it rebuilds itself |
 
-Under Manage > Backups you can make backups, schedule them and go back to one. They are normal Audiobookshelf backups, so Audiobookshelf 3.0.1 can open them too. You can also protect them with a password: then only rustshelf can open them, and nobody can if the password is lost. Each backup can be copied to a second folder, such as a USB drive. Keep these files on a local disk: SQLite isn't safe on a network share. The audiobooks can be on a NAS.
+Under Settings > Backups you can make backups, schedule them and go back to one. They are normal Audiobookshelf backups, so Audiobookshelf 3.0.1 can open them too. You can also protect them with a password: then only rustshelf can open them, and nobody can if the password is lost. Each backup can be copied to a second folder, such as a USB drive. Keep these files on a local disk: SQLite isn't safe on a network share. The audiobooks can be on a NAS.
 
 Three folders appear when they're needed: `backups`, `uploads` (emptied after each upload) and `originals`. The last one holds copies of audio files from before their tags were changed or they were joined into an M4B. It can get large, and it's safe to delete once you're happy with the result.
 
@@ -119,17 +119,17 @@ Signing out removes the kept books from that device. Phones may also clear them 
 
 ## Sharing one book
 
-An administrator can choose Share this book by link from a book's menu. Whoever has the link can listen to that book, and nothing else, until it ends. That is 7 days unless you choose otherwise, and you can end it sooner. Links are made from home or Tailscale only, and are listed under Manage > Security. They only work for people who can reach your server, so not for outsiders if you only use Tailscale.
+An administrator can choose Share this book by link from a book's menu. Whoever has the link can listen to that book, and nothing else, until it ends. That is 7 days unless you choose otherwise, and you can end it sooner. Links are made from home or Tailscale only, and are listed under Settings > Security. They only work for people who can reach your server, so not for outsiders if you only use Tailscale.
 
 ## Designs
 
 ![The six designs](docs/designs.png)
 
-The web page has the six designs of the RustyAudiobooks Android app, each with a day and a night version: Original, Classic (wooden shelves, after the original Audiobookshelf), Rusty, Ink, Dusk and Botanic. Pick one under Design, or before signing in. The layout is a separate choice, so any design can use cards, shelves or compact lists. Each browser remembers its own.
+The web page has the six designs of the RustyAudiobooks Android app, each with a day and a night version: Original, Classic (wooden shelves, after the original Audiobookshelf), Rusty, Ink, Dusk and Botanic. Pick one under Settings > Design, or before signing in. The layout is a separate choice, so any design can use cards, shelves or compact lists. Each browser remembers its own.
 
 ## Logs
 
-Manage > Logs shows what the server is doing, as it happens. You can search it, show only problems, and download it. Lines are kept for 7 days in the database, not in files. If you're chasing a problem, switch What gets written down to every request. Passwords, sign-in keys and the addresses of shared books are never written down.
+Settings > Logs shows what the server is doing, as it happens. You can search it, show only problems, and download it. Lines are kept for 7 days in the database, not in files. If you're chasing a problem, switch What gets written down to every request. Passwords, sign-in keys and the addresses of shared books are never written down.
 
 ## What doesn't yet
 
@@ -153,10 +153,10 @@ The reader opens EPUB, PDF and CBZ. MOBI, AZW3 and CBR still download.
 
 What rustshelf does by itself:
 
-- Keeps management at home. From a public address, administrators can listen and browse, but can't change settings or people, delete books, or reach backups. Home addresses and Tailscale count as home. The switch is under Manage > Security.
+- Keeps management at home. From a public address, administrators can listen and browse, but can't change settings or people, delete books, or reach backups. Home addresses and Tailscale count as home. The switch is under Settings > Security.
 - Keeps a security log: sign-ins, blocked guessing and changes by administrators. New devices and important changes give an alert on the page, and can be sent to ntfy, Discord or Slack.
 - Uses links that work once for downloads, so a sign-in never ends up in an address, a history or a proxy's log.
-- Lists every signed-in device under Settings, and signing one out ends its access at once.
+- Lists every signed-in device under Settings > Account and devices, and signing one out ends its access at once.
 - Slows guessing: 10 wrong passwords from an address, or 30 for an account from unfamiliar addresses, and it stops listening for ten minutes. Addresses you've signed in from before aren't held up by strangers.
 - Ends all other sign-ins when a password changes, and any sign-in whose old token turns up again.
 - Leaves the signing key and open sign-ins out of backups. They still hold everyone's scrambled passwords and your single sign-on secret, so keep them private.
@@ -164,13 +164,13 @@ What rustshelf does by itself:
 
 Covers can be seen without signing in by anyone who knows their long random address, as in Audiobookshelf.
 
-If every visitor seems to come from one home address, your reverse proxy isn't passing on `X-Forwarded-For`. Fix that first, or strangers count as home. Manage > Security shows which address you're coming from.
+If every visitor seems to come from one home address, your reverse proxy isn't passing on `X-Forwarded-For`. Fix that first, or strangers count as home. Settings > Security shows which address you're coming from.
 
 `library-check.yml` compares the libraries it's built from with the public list of known security problems every Monday.
 
 ## Single sign-on
 
-Set it up under Manage > Single sign-on, which shows the return addresses to give the service. For phone apps, add the app's own return address there too. If the service uses a certificate you made yourself, point the `SSL_CERT_FILE` environment variable at it.
+Set it up under Settings > Signing in, which shows the return addresses to give the service. For phone apps, add the app's own return address there too. If the service uses a certificate you made yourself, point the `SSL_CERT_FILE` environment variable at it.
 
 ## Differences from Audiobookshelf on purpose
 

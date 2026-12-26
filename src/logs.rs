@@ -1,4 +1,4 @@
-//! What the server is doing, for the console and for Manage > Logs. Lines are kept for a week in extra.db.
+//! What the server is doing, for the console and for Settings > Logs. Lines are kept for a week in extra.db.
 use crate::{App, api::{Out, Req, no}, auth::User, db::*};
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};

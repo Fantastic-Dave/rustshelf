@@ -1,5 +1,16 @@
 # Changes
 
+## 0.8.2
+
+**A tidier menu**
+
+- Design and Manage are now inside Settings, so the menu has one entry for all of it. Settings is grouped into You, Library, People and Server
+- On a computer the list stays beside the page you're on. On a phone you pick from the list and go back to it
+- Playback, your account and your signed-in devices have their own pages
+- Old links and bookmarks to Design and Manage still work
+
+Download the file for your machine below: `windows-x86_64.zip` for Windows, `linux-x86_64.tar.gz` for most NAS and Linux machines, or `linux-arm64.tar.gz` for ARM. The Linux ones include the files for Docker. Your data carries over as it is.
+
 ## 0.8.1
 
 **Fixed**
