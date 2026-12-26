@@ -1,5 +1,14 @@
 # Changes
 
+## 0.8.1
+
+**Fixed**
+
+- The progress line sits on the top edge of the player again, instead of floating above it across the covers
+- Adding a library while another one is being scanned: the form no longer closes and empties itself every few seconds
+
+Download the file for your machine below: `windows-x86_64.zip` for Windows, `linux-x86_64.tar.gz` for most NAS and Linux machines, or `linux-arm64.tar.gz` for ARM. The Linux ones include the files for Docker. Your data carries over as it is.
+
 ## 0.8.0
 
 **Logs, and the settings that were missing from the web page**
