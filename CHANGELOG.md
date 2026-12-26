@@ -1,5 +1,15 @@
 # Changes
 
+## 0.8.3
+
+**Fixed**
+
+- Uploads over 2 MB were refused with "The file couldn't be saved", which stopped nearly every audiobook, whichever app sent it. Books of any size upload now
+
+This is also the first download with the 0.8.2 changes: the tidier menu, the fuller stats and the year in review.
+
+Download the file for your machine below: `windows-x86_64.zip` for Windows, `linux-x86_64.tar.gz` for most NAS and Linux machines, or `linux-arm64.tar.gz` for ARM. The Linux ones include the files for Docker. Your data carries over as it is.
+
 ## 0.8.2
 
 **A tidier menu**
